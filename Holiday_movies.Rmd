@@ -1,0 +1,91 @@
+---
+title: "Holiday_movies"
+author: "Jázmin Mikó"
+date: "2026-12-05"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+library(tidyverse)
+library(dplyr)
+library(skimr)
+library(MetBrewer)
+```
+
+## Reading the data 
+
+```{r}
+holiday_movies <- readr::read_csv('https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2023/2023-12-12/holiday_movies.csv')
+
+holiday_movie_genres <- readr::read_csv('https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2023/2023-12-12/holiday_movie_genres.csv')
+```
+## Explore the data
+
+```{r}
+glimpse(holiday_movies)
+glimpse(holiday_movie_genres)
+skim(holiday_movies) 
+skim(holiday_movie_genres)
+```
+32 missing genre, I exclude those
+
+189 film duration missing, I exclude those 
+
+number of votes: to filter out movies that are not that known and the low amount of rates would skew the data (usually better ratings), therefore I set the limit to the 50th percentile (287)
+
+## Clean the data 
+
+```{r}
+movies <- drop_na(holiday_movies)
+m_genres <- drop_na(holiday_movie_genres) 
+
+fiftieth <- quantile(holiday_movies$num_votes, 0.5)
+
+movies <- movies[movies$num_votes > fiftieth, ]
+
+```
+
+##Data visualization
+
+### Type by year - Rise of Christmas movies 
+
+```{r}
+#types_by_year <- movies 
+ggplot(movies, aes(year, fill = title_type)) +
+  geom_bar() +
+  scale_x_continuous(breaks = seq(1925, 2025, by = 10)) +
+  labs(title = "Rise of Christhmas movies by year", x = NULL, y = NULL, fill = "Release type") + 
+  scale_fill_met_d("Gauguin") +
+  theme_minimal() + theme(panel.grid.major.x = element_blank(), plot.background = element_rect(fill ="#FAF5EA"))
+
+```
+
+### Genres by year 
+
+```{r}
+genre_year <- left_join(m_genres, movies, by = "tconst")
+genre_year <- drop_na(genre_year)
+genre_year <- count(genre_year, genres.x, year)
+
+top10 <- count(genre_year, genres.x, wt = n) #filter table
+
+top10 <- top10[order(top10$n, decreasing = TRUE),]
+top10 <- head(top10, 6)
+
+genre_year <- genre_year[genre_year$genres.x %in% top10$genres.x, ]
+
+genre_decade <- mutate(genre_year, decade = floor(year / 10) * 10)
+genre_decade <- count(genre_decade, genres.x, decade, wt = n)
+
+ggplot(genre_decade, aes(decade, n, colour = genres.x)) +
+  geom_line(aes(group = genres.x)) +
+  scale_y_log10() +
+  labs(title = "Holiday movie genres by year", x = NULL, y = NULL, colour = "Genre") +
+  scale_color_met_d("Gauguin") +
+  theme_minimal() + theme(panel.grid.major.x = element_blank(), plot.background = element_rect(fill ="#FAF5EA")) +
+  scale_x_continuous(breaks = seq(1925, 2025, by = 10))
+```
+### IMDB score by genre 
+
+## STATTTS 
