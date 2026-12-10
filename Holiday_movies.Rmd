@@ -11,6 +11,8 @@ library(tidyverse)
 library(dplyr)
 library(skimr)
 library(MetBrewer)
+library(performance)
+library(modelsummary)
 ```
 
 ## Reading the data 
@@ -89,3 +91,57 @@ ggplot(genre_decade, aes(decade, n, colour = genres.x)) +
 ### IMDB score by genre 
 
 ## STATTTS 
+
+### Year vs IMDB score 
+
+```{r, fig.width=12, fig.height=10}
+year_imdb <- lm(average_rating ~ year, data = movies)
+check_model(year_imdb)
+check_normality(year_imdb)
+check_heteroscedasticity(year_imdb)
+hist(residuals(year_imdb))
+qqnorm(residuals(year_imdb))
+qqline(residuals(year_imdb), col = "red")
+modelsummary(year_imdb)
+nobs(year_imdb)
+summary(year_imdb)
+
+year_imdb_poly <- lm(average_rating ~ poly(year, 3), data = movies)
+check_model(year_imdb_poly)
+
+
+```
+```{R, fig.width=12, fig.height=10}
+minutes_imdb <- lm(average_rating ~ runtime_minutes, data = movies)
+check_model(minutes_imdb)
+check_normality(minutes_imdb)
+check_heteroscedasticity(minutes_imdb)
+hist(residuals(minutes_imdb))
+qqnorm(residuals(minutes_imdb))
+qqline(residuals(minutes_imdb), col = "red")
+```
+```{R, fig.width=12, fig.height=10}
+count(movies, title_type)
+
+
+movies %>%
+  group_by(title_type) %>%
+  summarise(
+    n = n(),
+    mean = mean(average_rating),
+    sd = sd(average_rating),
+    median = median(average_rating)
+  )
+
+ggplot(movies, aes(average_rating, fill = title_type)) +
+  geom_histogram(binwidth = 0.3) +
+  facet_wrap(~ title_type, scales = "free_y") +
+  scale_fill_met_d("Gauguin") +
+  theme_minimal()
+
+ggplot(movies, aes(sample = average_rating)) +
+  stat_qq() +
+  stat_qq_line() +
+  facet_wrap(~ title_type) +
+  theme_minimal()
+```
