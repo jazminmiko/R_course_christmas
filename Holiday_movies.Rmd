@@ -5,7 +5,7 @@ date: "2026-12-05"
 output: html_document
 ---
 
-```{r setup, include=FALSE}
+```{r setup, echo = TRUE}
 knitr::opts_chunk$set(echo = TRUE)
 library(tidyverse)
 library(dplyr)
@@ -13,6 +13,10 @@ library(skimr)
 library(MetBrewer)
 library(performance)
 library(modelsummary)
+library(car)
+library(rstatix)
+library(sandwich)
+library(lmtest)
 ```
 
 ## Reading the data 
@@ -48,7 +52,7 @@ movies <- movies[movies$num_votes > fiftieth, ]
 
 ```
 
-##Data visualization
+## Data visualization
 
 ### Type by year - Rise of Christmas movies 
 
@@ -88,43 +92,30 @@ ggplot(genre_decade, aes(decade, n, colour = genres.x)) +
   theme_minimal() + theme(panel.grid.major.x = element_blank(), plot.background = element_rect(fill ="#FAF5EA")) +
   scale_x_continuous(breaks = seq(1925, 2025, by = 10))
 ```
-### IMDB score by genre 
-
-## STATTTS 
-
-### Year vs IMDB score 
-
-```{r, fig.width=12, fig.height=10}
-year_imdb <- lm(average_rating ~ year, data = movies)
-check_model(year_imdb)
-check_normality(year_imdb)
-check_heteroscedasticity(year_imdb)
-hist(residuals(year_imdb))
-qqnorm(residuals(year_imdb))
-qqline(residuals(year_imdb), col = "red")
-modelsummary(year_imdb)
-nobs(year_imdb)
-summary(year_imdb)
-
-year_imdb_poly <- lm(average_rating ~ poly(year, 3), data = movies)
-check_model(year_imdb_poly)
 
 
-```
-```{R, fig.width=12, fig.height=10}
-minutes_imdb <- lm(average_rating ~ runtime_minutes, data = movies)
-check_model(minutes_imdb)
-check_normality(minutes_imdb)
-check_heteroscedasticity(minutes_imdb)
-hist(residuals(minutes_imdb))
-qqnorm(residuals(minutes_imdb))
-qqline(residuals(minutes_imdb), col = "red")
-```
+## Statistical analysis
+
+
+## The Battle of Holiday Movie Formats
+
+### Do audience ratings differ across release types?
+
+Holiday movies are released in various formats, ranging from theatrical releases to television movies and direct-to-video productions. 
+
+The aim of this analysis was to investigate whether average IMDb ratings differ across three release types: movies,TV movies and videos.
+
+The null hypothesis assumed equal mean IMDb ratings across the three groups. The first hypothesis predicted that theatrically released movies receive higher average IMDb ratings than TV movies. The second hypothesis predicted that TV movies and theatrical movies both receive higher average ratings than direct-to-video productions. 
+
+### Descriptive statistics 
+
+To explore the distribution of IMDb ratings across the three release types, descriptive statistics were calculated for each group separately.
+
 ```{R, fig.width=12, fig.height=10}
 count(movies, title_type)
 
 
-movies %>%
+descriptive_statistics <- movies %>%
   group_by(title_type) %>%
   summarise(
     n = n(),
@@ -133,6 +124,21 @@ movies %>%
     median = median(average_rating)
   )
 
+knitr::kable(descriptive_statistics,
+             digits = 2,
+             caption = "Descriptive statistics of IMDb ratings by release type",
+             col.names = c("Release type", "n", "M", "SD", "Mdn"))
+
+```
+### Assumption checks 
+
+Before the statistical analysis, the assumptions of normality and homogeneity of variances were examined. 
+
+#### Normality
+
+The normality of IMDb ratings was assessed separately for each release type using histograms, Q-Q plots and the Shapiro–Wilk test.
+
+```{R}
 ggplot(movies, aes(average_rating, fill = title_type)) +
   geom_histogram(binwidth = 0.3) +
   facet_wrap(~ title_type, scales = "free_y") +
@@ -144,4 +150,214 @@ ggplot(movies, aes(sample = average_rating)) +
   stat_qq_line() +
   facet_wrap(~ title_type) +
   theme_minimal()
+
+grouped_movies <- group_by(movies, title_type)
+
+summarise(grouped_movies,
+          n = n(),
+          W = shapiro.test(average_rating)$statistic,
+          p_value = shapiro.test(average_rating)$p.value) %>%
+  mutate(p_value = ifelse(p_value < 0.001, "< .001",
+                        round(p_value, 3))) %>%
+  knitr::kable(
+    digits = 3,
+    caption = "Shapiro–Wilk tests of normality by release type",
+    col.names = c("Release type", "n", "W", "p")
+  )
 ```
+
+Visual inspection of the histograms and Q-Q plots suggested deviations from normality, particularly in the tails of the distributions. Theatrically released movies exhibited negative skewness, while TV movies also showed departures from the theoretical normal distribution. The Shapiro–Wilk test indicated significant deviations from normality for theatrically released movies (*W* = .985, *p* = .002) and TV movies (*W* = .961, *p* < .001). No significant deviation from normality was detected for direct-to-video productions (*W* = .969, *p* = .248). 
+
+#### Homogeneity of variances
+
+```{r}
+leveneTest(average_rating ~ as.factor(title_type),
+           data = movies)
+```
+
+Levene's test indicated significant differences in variances across release types, *F*(2, 1116) = 56.48, *p* < .001, suggesting that the assumption of homogeneity of variances was violated.
+
+#### Selection of the statistical test
+
+Given the unequal group sizes and the violation of the homogeneity of variances assumption, Welch's one-way ANOVA was selected as the primary statistical test. Although significant deviations from normality were observed in two groups, their relatively large sample sizes (*n* = 309 and *n* = 764) supported the use of a parametric approach when comparing group means.
+
+Additionally, a non-parametric Kruskal–Wallis test was conducted as a supplementary analysis to examine whether differences between release types were also evident when using a rank-based approach.
+
+### Hypothesis testing
+
+
+A Welch's one-way ANOVA was conducted to examine whether mean IMDb ratings differed significantly across the three release types.
+
+A supplementary Kruskal–Wallis test was conducted to
+investigate whether differences across release types
+were also detectable using a non-parametric approach.
+
+```{r}
+oneway.test(average_rating ~ title_type,
+            data = movies,
+            var.equal = FALSE)
+
+kruskal.test(average_rating ~ title_type,
+             data = movies)
+```
+
+#### Post hoc comparisons
+Following the significant Welch's ANOVA, Games–Howell
+post hoc tests were conducted to identify which release
+types differed significantly from one another.
+
+```{R}
+games_howell_test(movies, average_rating ~ title_type)  %>%
+mutate(p.adj = ifelse(p.adj < 0.001, "< .001",
+                        round(p.adj, 3))) %>%
+  select(group1, group2, estimate,
+       conf.low, conf.high, p.adj) %>%
+   knitr::kable(
+    digits = 3,
+    caption = "Post hoc comparisons of IMDb ratings",
+    col.names = c("Group 1", "Group 2", "Mean difference",
+                  "Lower 95% CI", "Upper 95% CI", "Adjusted p")
+  )
+```
+TV movies received significantly higher IMDb ratings than theatrically released movies (*M*diff = 0.47, 95% CI [0.30, 0.64], *p* < .001) and direct-to-video productions (*M*diff = 0.71, 95% CI [0.14, 1.28], *p* = .012).
+
+No statistically significant difference was observed between theatrically released movies and direct-to-video productions (*M*diff = 0.24, 95% CI [-0.35, 0.83], *p* = .585).
+
+### Interpretation
+
+Contrary to the first hypothesis, TV movies received significantly higher average IMDb ratings than theatrically released movies. Therefore, the first hypothesis was not supported.
+
+The second hypothesis received partial support. Although TV movies were rated significantly higher than direct-to-video productions, the difference between theatrical releases and direct-to-video productions was not statistically significant.
+
+## The Recipe for a holiday classic
+
+### Are Holiday Classics Really Better?
+
+Older holiday movies are often associated with nostalgia and long-standing traditions. However, it remains unclear whether earlier release years are associated with higher audience ratings.
+The aim of this analysis was to investigate the relationship between release year and average IMDb ratings.
+
+The null hypothesis assumed no linear relationship between release year and IMDb ratings, whereas the alternative hypothesis predicted that the earlier the release date, the higher the rating is. 
+
+#### Linear regression model
+
+A simple linear regression model was fitted to examine the association between release year and average IMDb ratings. Release year was included as a continuous predictor, while average IMDb rating served as the dependent variable.
+
+```{r}
+year_imdb <- lm(average_rating ~ year, data = movies)
+```
+
+```{r, fig.width=12, fig.height=10}
+check_model(year_imdb)
+check_normality(year_imdb)
+check_heteroscedasticity(year_imdb)
+```
+Visual inspection of the diagnostic plots revealed some
+deviations from the assumptions of linear regression. The residuals-versus-fitted plot showed slight curvature, suggesting a potential departure from linearity. However, the linear model was retained to describe the overall linear trend across release years.The scale-location plot indicated some variation in the spread of residuals across fitted values, suggesting potential heteroscedasticity.
+The formal diagnostic tests indicated significant deviations from residual normality (*p* < .001) and provided evidence of heteroscedasticity (*p* < .001), consistent with the patterns observed in the diagnostic plots.
+
+
+```{r}
+hist(residuals(year_imdb), 
+main = "Distribution of residuals",
+     xlab = "Residuals",
+     col = "#52765C",
+     border = "white")
+
+qqnorm(residuals(year_imdb))
+qqline(residuals(year_imdb), col = "red")
+```
+
+The histogram revealed a negatively skewed distribution of residuals, with a pronounced lower tail. Similarly, the Q-Q plot showed substantial deviations from the reference line in the lower quantiles, while the central part of the distribution followed the reference line more closely.
+These findings suggest that the model substantially overestimated the ratings of some poorly rated holiday movies.
+
+#### Addressing assumption violations
+
+To account for heteroscedasticity, heteroscedasticity-consistent standard errors (HC3) were calculated. Although the residuals deviated from normality, the relatively large sample size (*N* = 1,119) supported the use of large-sample inference.
+```{r}
+coeftest(year_imdb)
+
+year_robust <- coeftest(year_imdb, vcov. = vcovHC(year_imdb, type = "HC3"))
+
+year_coni <- coefci(year_imdb, vcov. = vcovHC(year_imdb, type = "HC3"))
+
+year_robust
+year_coni
+
+summary(year_imdb)
+```
+The application of HC3 robust standard errors resulted in a slight increase in the standard error of the regression coefficient, while the coefficient estimate remained unchanged. The negative association between release year and IMDb ratings remained statistically significant after accounting for heteroscedasticity.
+
+#### Results
+
+The linear regression analysis revealed a significant negative association between release year and average IMDb ratings, *B* = -0.0113, *SE* = 0.0019, *t*(1117) = -5.86,
+*p* < .001, 95% CI [-0.0150, -0.0075], using HC3 robust standard errors.
+The model explained approximately 3.38% of the variance in IMDb ratings (*R*² = .034, adjusted *R*² = .033).
+
+```{r}
+#modelsummary(year_imdb)
+#nobs(year_imdb)
+#summary(year_imdb)
+#year_imdb_poly <- lm(average_rating ~ poly(year, 3), data = movies)
+#check_model(year_imdb_poly)
+
+
+```
+
+### Does Movie Length Matter?
+
+In addition to release year, movie duration may also be associated with audience ratings.
+The aim of this analysis was to investigate whether there was a linear relationship between movie runtime and average IMDb ratings.
+The null hypothesis assumed no linear association between runtime and IMDb ratings, and the first hypothesis assumed a linear association between the two variables.
+
+#### Linear regression model
+
+A simple linear regression model was fitted with runtime in minutes as the predictor and average IMDb rating as the outcome variable.
+
+```{R}
+minutes_imdb <- lm(average_rating ~ runtime_minutes, data = movies)
+```
+
+#### Assumption checks and residual diagnostics
+
+The same diagnostic procedures were applied as in the previous regression analysis.
+
+```{r, fig.width=12, fig.height=10}
+
+check_model(minutes_imdb)
+check_normality(minutes_imdb)
+check_heteroscedasticity(minutes_imdb)
+hist(residuals(minutes_imdb), 
+     main = "Distribution of residuals",
+     xlab = "Residuals",
+     col = "#52765C",
+     border = "white")
+
+qqnorm(residuals(minutes_imdb))
+qqline(residuals(minutes_imdb), col = "red")
+```
+The residuals showed a negatively skewed distribution, with substantial deviations from normality in the lower tail of the Q-Q plot.
+The residuals-versus-fitted plot suggested slight deviations from linearity, particularly at the extremes of the fitted values. 
+
+Formal diagnostic tests indicated violations of both residual normality (*p* < .001) and homoscedasticity (*p* < .001).
+
+Following the same approach as in the previous analysis, HC3 robust standard errors were calculated to account for heteroscedasticity.
+
+```{r}
+length_res <- coeftest(minutes_imdb, vcov. = vcovHC(minutes_imdb, type = "HC3"))
+
+length_confi <- coefci(minutes_imdb, vcov. = vcovHC(minutes_imdb, type = "HC3"))
+
+length_confi
+length_res
+
+
+summary(minutes_imdb)
+```
+The regression analysis revealed a significant negative association between movie runtime and average IMDb ratings, *B* = -0.0069, *SE* = 0.0024, *t*(1117) = -2.83, *p* = .005, 95% CI [-0.0117, -0.0021], using HC3 robust standard errors.
+
+The model explained approximately 1.40% of the variance in IMDb ratings (*R*² = .014, adjusted *R*² = .013).
+
+#### Interpretation
+
+The results supported the alternative hypothesis, indicating a significant linear association between movie duration and audience ratings. Specifically, longer holiday movies tended to receive slightly lower ratings.
+However, the small proportion of explained variance suggests that movie duration alone has limited explanatory power.
