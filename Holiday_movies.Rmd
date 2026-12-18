@@ -69,6 +69,10 @@ fiftieth
 nrow(movies)
 
 ```
+```{r, out.width="100%", fig.align="center"}
+knitr::include_graphics("lights.png")
+```
+
 ## Exploring the World of Holiday Movies - Data visualization
 
 Before investigating the factors associated with audience ratings, I explored how the number, release formats and genres of holiday movies have changed over time.
@@ -89,6 +93,7 @@ ggplot(movies, aes(year, fill = title_type)) +
   theme_minimal() + theme(panel.grid.major.x = element_blank(), panel.grid.minor = element_blank(), plot.title = element_text(face = "bold", size = 20), plot.background = element_rect(fill ="#FAF5EA")) 
 
 ```
+
 The number of holiday movies in the analysed sample increased considerably over time, with a particularly pronounced rise in recent decades.TV movies were the most common release type in the analysed sample, accounting for 764 of the 1,119 titles, followed by theatrical movies (309) and direct-to-video productions (46).
 These differences in representation raise an interesting question about whether the most common release type also receives the highest audience ratings.
 
@@ -103,6 +108,8 @@ top10 <- count(genre_year, genres.x, wt = n) #filter table
 
 top10 <- top10[order(top10$n, decreasing = TRUE),]
 top10 <- head(top10, 6)
+
+
 
 knitr::kable(top10,
              caption = "The six most frequent holiday movie genres",
@@ -121,9 +128,55 @@ ggplot(genre_decade, aes(decade, n, colour = genres.x)) +
   theme_minimal() + theme(panel.grid.major.x = element_blank(), plot.background = element_rect(fill ="#FAF5EA")) +
   scale_x_continuous(breaks = seq(1930, 2020, by = 10))
 ```
+
 Comedy was the most frequently occurring genre among holiday movies (629 titles), followed by Drama and Romance, both appearing in 571 titles. Family movies were also relatively common (357), whereas Fantasy (121) and Animation (70) appeared less frequently.
 Most genres showed a considerable increase in frequency over time. The rise of romance between the 2000s and 2010s was striking, when it became one of the most frequently occurring holiday movie genres. In contrast, animation reached its peak in the 2000s and then declined in frequency.
 However, these trends should be interpreted with caution. The 2020s represent an incomplete decade in the dataset, and increases in absolute genre frequencies may partly reflect the overall growth in the number of holiday movies.
+
+### All in all number of genres
+
+```{r, fig.width=11, fig.height=4}
+
+ornaments <- top10 %>%
+  mutate(position = row_number())
+
+ggplot(ornaments, aes(x = position, y = 1)) +
+  geom_segment(aes(xend = position, yend = 2),
+               colour = "#BD9146") +
+  geom_hline(yintercept = 2, colour = "#BD9146") +
+  geom_point(aes(size = n, colour = genres.x)) +
+  scale_size_area(max_size = 35) +
+  scale_colour_manual(values = c(
+    "#775579", "#993047", "#1E5747",
+    "#AF4933", "#35607A", "#B77C28")) +
+  geom_text(aes(label = n), colour = "white",
+            fontface = "bold", size = 5) +
+  geom_text(aes(y = 0.1, label = genres.x),
+            colour = "#FAF5EA", fontface = "bold") +
+  xlim(0.5, 6.5) + ylim(-0.2, 2.2) +
+  theme_void() +
+  theme(legend.position = "none",
+        plot.title = element_text(
+    hjust = 0.5,
+    size = 18,
+    face = "bold",
+    colour = "#E8C77B"),
+  plot.caption = element_text(
+    hjust = 0.5,
+    size = 12,
+    face = "italic",
+    colour = "#FAF5EA"),
+  
+        plot.background = element_rect(fill = "#103B2B", colour = NA)) +
+  labs(
+  title = "Holiday Movies' Genres",
+  caption = "The size of each ornament represents the number of movies in each genre."
+) 
+```
+
+```{r, out.width="100%", fig.align="center"}
+knitr::include_graphics("lights.png")
+```
 
 ## Statistical analysis
 
@@ -161,6 +214,7 @@ knitr::kable(descriptive_statistics,
              col.names = c("Release type", "n", "M", "SD", "Mdn"))
 
 ```
+
 ### Assumption checks 
 
 Before the statistical analysis, the assumptions of normality and homogeneity of variances were examined. 
@@ -231,10 +285,12 @@ oneway.test(average_rating ~ title_type,
 kruskal.test(average_rating ~ title_type,
              data = movies)
 ```
+
 Welch's one-way ANOVA revealed a statistically significant difference in mean IMDb ratings across release types, *F*(2, 110.71) = 24.49, *p* < .001.
 The supplementary Kruskal–Wallis test also indicated significant differences in the distribution of IMDb ratings across release types, *H*(2) = 45.36, *p* < .001.
 
 #### Post hoc comparisons
+
 Following the significant Welch's ANOVA, Games–Howell post hoc tests were conducted to identify which release types differed significantly from one another.
 
 ```{R}
@@ -250,6 +306,7 @@ mutate(p.adj = ifelse(p.adj < 0.001, "< .001",
                   "Lower 95% CI", "Upper 95% CI", "Adjusted p")
   )
 ```
+
 TV movies received significantly higher IMDb ratings than theatrically released movies (*M*diff = 0.47, 95% CI [0.30, 0.64], *p* < .001) and direct-to-video productions (*M*diff = 0.71, 95% CI [0.14, 1.28], *p* = .012).
 
 No statistically significant difference was observed between theatrically released movies and direct-to-video productions (*M*diff = 0.24, 95% CI [-0.35, 0.83], *p* = .585).
@@ -259,6 +316,11 @@ No statistically significant difference was observed between theatrically releas
 Contrary to the first hypothesis, TV movies received significantly higher average IMDb ratings than theatrically released movies. Therefore, the first hypothesis was not supported.
 
 The second hypothesis received partial support. Although TV movies were rated significantly higher than direct-to-video productions, the difference between theatrical releases and direct-to-video productions was not statistically significant.
+
+
+```{r, out.width="100%", fig.align="center"}
+knitr::include_graphics("lights.png")
+```
 
 ## The Recipe for a holiday classic
 
@@ -282,6 +344,7 @@ check_model(year_imdb)
 check_normality(year_imdb)
 check_heteroscedasticity(year_imdb)
 ```
+
 Visual inspection of the diagnostic plots revealed some
 deviations from the assumptions of linear regression. The residuals-versus-fitted plot showed slight curvature, suggesting a potential departure from linearity. However, the linear model was retained to describe the overall linear trend across release years.The scale-location plot indicated some variation in the spread of residuals across fitted values, suggesting potential heteroscedasticity.
 The formal diagnostic tests indicated significant deviations from residual normality (*p* < .001) and provided evidence of heteroscedasticity (*p* < .001), consistent with the patterns observed in the diagnostic plots.
@@ -304,6 +367,7 @@ These findings suggest that the model substantially overestimated the ratings of
 #### Addressing assumption violations
 
 To account for heteroscedasticity, heteroscedasticity-consistent standard errors (HC3) were calculated. Although the residuals deviated from normality, the relatively large sample size (*N* = 1,119) supported the use of large-sample inference.
+
 ```{r}
 coeftest(year_imdb)
 
@@ -316,6 +380,7 @@ year_coni
 
 summary(year_imdb)
 ```
+
 The application of HC3 robust standard errors resulted in a slight increase in the standard error of the regression coefficient, while the coefficient estimate remained unchanged. The negative association between release year and IMDb ratings remained statistically significant after accounting for heteroscedasticity.
 
 #### Results
@@ -323,6 +388,10 @@ The application of HC3 robust standard errors resulted in a slight increase in t
 The linear regression analysis revealed a significant negative association between release year and average IMDb ratings, *B* = -0.0113, *SE* = 0.0019, *t*(1117) = -5.86,
 *p* < .001, 95% CI [-0.0150, -0.0075], using HC3 robust standard errors.
 The model explained approximately 3.38% of the variance in IMDb ratings (*R*² = .034, adjusted *R*² = .033).
+
+```{r, out.width="100%", fig.align="center"}
+knitr::include_graphics("lights.png")
+```
 
 ### Does Movie Length Matter?
 
@@ -385,6 +454,10 @@ However, the small proportion of explained variance suggests that movie duration
 
 Although both release year and runtime were individually associated with IMDb ratings, their explanatory power was limited. This raises the question of whether combining these two predictors improves the explanatory power of the model.
 
+```{r, out.width="100%", fig.align="center"}
+knitr::include_graphics("lights.png")
+```
+
 ### Are Two Predictors Better Than One?
 
 A multiple linear regression analysis was conducted to investigate whether release year and movie runtime jointly explain more variance in audience ratings than either predictor individually.
@@ -421,6 +494,7 @@ coefci(combined_imdb, vcov. = vcovHC(combined_imdb, type = "HC3"))
 
 summary(combined_imdb)
 ```
+
 #### Results
 
 The multiple linear regression analysis revealed that both release year and movie runtime remained significantly associated with IMDb ratings after accounting for each other.
@@ -459,6 +533,7 @@ AIC(year_imdb, minutes_imdb, combined_imdb)
 
 BIC(year_imdb, minutes_imdb, combined_imdb)
 ```
+
 #### Results of model comparison
 
 The combined model demonstrated the highest explanatory power (*R*² = .042, adjusted *R*² = .041), followed by the release year model (*R*² = .034, adjusted *R*² = .033) and the runtime model (*R*² = .014, adjusted *R*² = .013).
@@ -470,6 +545,10 @@ However, as the calculation of AIC and BIC relies on likelihood assumptions that
 Among the three models examined, the combined model provided the best overall fit. Both release year and runtime contributed significantly to explaining differences in IMDb ratings after accounting for each other.
 However, the improvement in explanatory power compared with the release year model was relatively small. Even the combined model accounted for less than 5% of the variance in audience ratings.
 These findings suggest that although release year and runtime are statistically significant predictors, they provide limited information about the overall "secret recipe" of holiday movies.
+
+```{r, out.width="100%", fig.align="center"}
+knitr::include_graphics("lights.png")
+```
 
 ## Discussion
 
@@ -487,6 +566,10 @@ First, restricting the sample to movies with more than 287 IMDb votes may have i
 Second, IMDb ratings reflect the opinions of users who actively choose to rate movies and may therefore not represent the preferences of the general population.
 Furthermore, the regression analyses revealed deviations from normality and homoscedasticity. Although HC3 robust standard errors were used to account for heteroscedasticity, other limitations of the linear models remain.
 Finally, the observational nature of the dataset prevents causal conclusions. For example, the higher ratings of older movies could reflect nostalgia or the selective popularity who watch classics, rather than an inherent advantage of older productions.
+
+```{r, out.width="100%", fig.align="center"}
+knitr::include_graphics("lights.png")
+```
 
 ## Conclusion
 
