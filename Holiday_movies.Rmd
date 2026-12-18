@@ -1,9 +1,23 @@
 ---
-title: "Holiday_movies"
+title: "It's Beginning to Look a Lot Like Data"
 author: "Jázmin Mikó"
 date: "2026-12-05"
 output: html_document
 ---
+
+## Introduction
+
+There is something special about holiday movies. Whether it is the comforting predictability of a romantic comedy, the nostalgia of a childhood favourite or the annual tradition of rewatching the same classics, holiday movies have become an essential part of the festive season for many people.
+But what makes a good holiday movie? Do older classics really deserve their reputation? Are theatrical releases rated higher than TV movies? And does a longer runtime necessarily make a movie more enjoyable?
+This project explores these questions using the Holiday Movies dataset from the TidyTuesday project, containing information about holiday-themed movies and their IMDb ratings.
+
+The analysis focuses on three main research questions:
+
+1. How have the number, release types and genres of holiday movies changed over time?
+2. Do average IMDb ratings differ across release types?
+3. To what extent can release year and runtime explain differences in audience ratings?
+
+Through exploratory data analysis, hypothesis testing and regression modelling, this project aims to uncover whether there is a secret recipe for a highly rated holiday movie.
 
 ```{r setup, echo = TRUE}
 knitr::opts_chunk$set(echo = TRUE)
@@ -34,11 +48,12 @@ glimpse(holiday_movie_genres)
 skim(holiday_movies) 
 skim(holiday_movie_genres)
 ```
-32 missing genre, I exclude those
+The initial exploration of the dataset revealed 32 missing values for genre and 189 missing values for runtime. Observations containing missing values were excluded from each dataset.
 
-189 film duration missing, I exclude those 
+To reduce the influence of ratings based on relatively few votes, only movies with more than the median number of IMDb votes (287) in the original dataset were retained.
 
-number of votes: to filter out movies that are not that known and the low amount of rates would skew the data (usually better ratings), therefore I set the limit to the 50th percentile (287)
+This filtering procedure resulted in a final sample of 1,119 holiday movies. Consequently, the findings are primarily applicable to movies with relatively higher
+levels of audience engagement.
 
 ## Clean the data 
 
@@ -50,22 +65,32 @@ fiftieth <- quantile(holiday_movies$num_votes, 0.5)
 
 movies <- movies[movies$num_votes > fiftieth, ]
 
+fiftieth
+nrow(movies)
+
 ```
+## Exploring the World of Holiday Movies - Data visualization
 
-## Data visualization
+Before investigating the factors associated with audience ratings, I explored how the number, release formats and genres of holiday movies have changed over time.
 
-### Type by year - Rise of Christmas movies 
+### From movies to TVs
 
-```{r}
+How has the distribution of holiday movie release types
+changed over the years?
+
+```{r, fig.width=11, fig.height=6}
 #types_by_year <- movies 
 ggplot(movies, aes(year, fill = title_type)) +
   geom_bar() +
   scale_x_continuous(breaks = seq(1925, 2025, by = 10)) +
-  labs(title = "Rise of Christhmas movies by year", x = NULL, y = NULL, fill = "Release type") + 
+  scale_y_continuous(breaks = scales::breaks_width(10)) +
+  labs(title = "Rise of Holiday movies by year", x = NULL, y = "Number of movies", fill = "Release type") + 
   scale_fill_met_d("Gauguin") +
-  theme_minimal() + theme(panel.grid.major.x = element_blank(), plot.background = element_rect(fill ="#FAF5EA"))
+  theme_minimal() + theme(panel.grid.major.x = element_blank(), panel.grid.minor = element_blank(), plot.title = element_text(face = "bold", size = 20), plot.background = element_rect(fill ="#FAF5EA")) 
 
 ```
+The number of holiday movies in the analysed sample increased considerably over time, with a particularly pronounced rise in recent decades.TV movies were the most common release type in the analysed sample, accounting for 764 of the 1,119 titles, followed by theatrical movies (309) and direct-to-video productions (46).
+These differences in representation raise an interesting question about whether the most common release type also receives the highest audience ratings.
 
 ### Genres by year 
 
@@ -79,6 +104,10 @@ top10 <- count(genre_year, genres.x, wt = n) #filter table
 top10 <- top10[order(top10$n, decreasing = TRUE),]
 top10 <- head(top10, 6)
 
+knitr::kable(top10,
+             caption = "The six most frequent holiday movie genres",
+             col.names = c("Genre", "Number of movies"))
+
 genre_year <- genre_year[genre_year$genres.x %in% top10$genres.x, ]
 
 genre_decade <- mutate(genre_year, decade = floor(year / 10) * 10)
@@ -87,12 +116,14 @@ genre_decade <- count(genre_decade, genres.x, decade, wt = n)
 ggplot(genre_decade, aes(decade, n, colour = genres.x)) +
   geom_line(aes(group = genres.x)) +
   scale_y_log10() +
-  labs(title = "Holiday movie genres by year", x = NULL, y = NULL, colour = "Genre") +
+  labs(title = "Holiday movie genres by decade", x = NULL, y = "Number of movies (log scale)", colour = "Genre") +
   scale_color_met_d("Gauguin") +
   theme_minimal() + theme(panel.grid.major.x = element_blank(), plot.background = element_rect(fill ="#FAF5EA")) +
-  scale_x_continuous(breaks = seq(1925, 2025, by = 10))
+  scale_x_continuous(breaks = seq(1930, 2020, by = 10))
 ```
-
+Comedy was the most frequently occurring genre among holiday movies (629 titles), followed by Drama and Romance, both appearing in 571 titles. Family movies were also relatively common (357), whereas Fantasy (121) and Animation (70) appeared less frequently.
+Most genres showed a considerable increase in frequency over time. The rise of romance between the 2000s and 2010s was striking, when it became one of the most frequently occurring holiday movie genres. In contrast, animation reached its peak in the 2000s and then declined in frequency.
+However, these trends should be interpreted with caution. The 2020s represent an incomplete decade in the dataset, and increases in absolute genre frequencies may partly reflect the overall growth in the number of holiday movies.
 
 ## Statistical analysis
 
@@ -200,11 +231,11 @@ oneway.test(average_rating ~ title_type,
 kruskal.test(average_rating ~ title_type,
              data = movies)
 ```
+Welch's one-way ANOVA revealed a statistically significant difference in mean IMDb ratings across release types, *F*(2, 110.71) = 24.49, *p* < .001.
+The supplementary Kruskal–Wallis test also indicated significant differences in the distribution of IMDb ratings across release types, *H*(2) = 45.36, *p* < .001.
 
 #### Post hoc comparisons
-Following the significant Welch's ANOVA, Games–Howell
-post hoc tests were conducted to identify which release
-types differed significantly from one another.
+Following the significant Welch's ANOVA, Games–Howell post hoc tests were conducted to identify which release types differed significantly from one another.
 
 ```{R}
 games_howell_test(movies, average_rating ~ title_type)  %>%
@@ -292,16 +323,6 @@ The application of HC3 robust standard errors resulted in a slight increase in t
 The linear regression analysis revealed a significant negative association between release year and average IMDb ratings, *B* = -0.0113, *SE* = 0.0019, *t*(1117) = -5.86,
 *p* < .001, 95% CI [-0.0150, -0.0075], using HC3 robust standard errors.
 The model explained approximately 3.38% of the variance in IMDb ratings (*R*² = .034, adjusted *R*² = .033).
-
-```{r}
-#modelsummary(year_imdb)
-#nobs(year_imdb)
-#summary(year_imdb)
-#year_imdb_poly <- lm(average_rating ~ poly(year, 3), data = movies)
-#check_model(year_imdb_poly)
-
-
-```
 
 ### Does Movie Length Matter?
 
@@ -449,4 +470,30 @@ However, as the calculation of AIC and BIC relies on likelihood assumptions that
 Among the three models examined, the combined model provided the best overall fit. Both release year and runtime contributed significantly to explaining differences in IMDb ratings after accounting for each other.
 However, the improvement in explanatory power compared with the release year model was relatively small. Even the combined model accounted for less than 5% of the variance in audience ratings.
 These findings suggest that although release year and runtime are statistically significant predictors, they provide limited information about the overall "secret recipe" of holiday movies.
+
+## Discussion
+
+The present analysis explored the characteristics of holiday movies and their associations with audience ratings.
+
+One of the most unexpected findings was that TV movies received significantly higher average IMDb ratings than both theatrical releases and direct-to-video productions. This finding contradicted the initial expectation that theatrically released movies would receive the highest ratings.
+The regression analyses also revealed that older and shorter holiday movies tended to receive higher ratings. Both associations remained statistically significant when release year and runtime were included in the same model.
+However, even the best-performing regression model explained only approximately 4.25% of the variance in IMDb ratings. This highlights the distinction between statistical significance and practical relevance. Although the observed associations were statistically significant, release year and runtime alone provided limited information about audience preferences.
+
+### Limitations
+
+Several limitations should be considered when interpreting
+these findings.
+First, restricting the sample to movies with more than 287 IMDb votes may have introduced selection bias, particularly for less widely known and recently released or very old movies.
+Second, IMDb ratings reflect the opinions of users who actively choose to rate movies and may therefore not represent the preferences of the general population.
+Furthermore, the regression analyses revealed deviations from normality and homoscedasticity. Although HC3 robust standard errors were used to account for heteroscedasticity, other limitations of the linear models remain.
+Finally, the observational nature of the dataset prevents causal conclusions. For example, the higher ratings of older movies could reflect nostalgia or the selective popularity who watch classics, rather than an inherent advantage of older productions.
+
+## Conclusion
+
+### So, what makes a great holiday movie?
+
+According to the these findings, an older, shorter holiday movie made for television might seem like a promising choice for a festive movie night.
+However, the limited explanatory power of the regression models suggests that much of what makes a holiday movie appealing remains unexplained. Future research could explore additional factors such as genre, cast, production budget or even the role of nostalgia.
+Perhaps the magic of a holiday movie lies somewhere between its storyline, the memories associated with it and the people we watch it with.
+And some of that magic might simply be beyond the reach of statistics.
 
