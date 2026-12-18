@@ -353,7 +353,7 @@ length_res
 
 summary(minutes_imdb)
 ```
-The regression analysis revealed a significant negative association between movie runtime and average IMDb ratings, *B* = -0.0069, *SE* = 0.0024, *t*(1117) = -2.83, *p* = .005, 95% CI [-0.0117, -0.0021], using HC3 robust standard errors.
+The regression analysis revealed a significant negative association between movie runtime and average IMDb ratings, *B* = -0.0069, *SE* = 0.0024, *t*(1117) = -2.83, *p* = .005, 95% CI [-0.0117, -0.0021], using HC3 robust standard errors. Interestingly, the application of HC3 robust standard errors increased the estimated standard error of the regression coefficient from 0.00173 to 0.00243. and the absolute t-value decreased from 3.98 to 2.83. Although the association remained statistically significant, this difference highlights the importance of accounting for heteroscedasticity when estimating the uncertainty of regression coefficients.
 
 The model explained approximately 1.40% of the variance in IMDb ratings (*R*² = .014, adjusted *R*² = .013).
 
@@ -361,3 +361,92 @@ The model explained approximately 1.40% of the variance in IMDb ratings (*R*² =
 
 The results supported the alternative hypothesis, indicating a significant linear association between movie duration and audience ratings. Specifically, longer holiday movies tended to receive slightly lower ratings.
 However, the small proportion of explained variance suggests that movie duration alone has limited explanatory power.
+
+Although both release year and runtime were individually associated with IMDb ratings, their explanatory power was limited. This raises the question of whether combining these two predictors improves the explanatory power of the model.
+
+### Are Two Predictors Better Than One?
+
+A multiple linear regression analysis was conducted to investigate whether release year and movie runtime jointly explain more variance in audience ratings than either predictor individually.
+Additionally, the analysis aimed to determine whether each predictor remained significantly associated with IMDb ratings after accounting for the other.
+
+```{r}
+combined_imdb <- lm(average_rating ~ year + runtime_minutes, data = movies)
+```
+
+#### Assumption checks and residual diagnostics
+
+The assumptions of multiple linear regression were examined using the same diagnostic procedures as in the previous models. Additionally, multicollinearity was assessed to determine whether the predictors were strongly associated with each other.
+
+```{r, fig.width=12, fig.height=8}
+check_model(combined_imdb)
+
+check_normality(combined_imdb)
+check_heteroscedasticity(combined_imdb)
+
+check_collinearity(combined_imdb)
+
+```
+
+Visual inspection of the residuals-versus-fitted plot suggested minor deviations from linearity, particularly at the lower end of the fitted values. No observations exceeded the displayed Cook's distance contours.
+Similar to the previous models, formal diagnostic tests indicated significant deviations from residual normality (*p* < .001) and evidence of heteroscedasticity (*p* < .001). Therefore, HC3 robust standard errors were used for statistical inference.
+Multicollinearity was assessed using the Variance Inflation Factor (VIF). Both predictors showed low VIF values (VIF = 1.02, tolerance = .98), indicating that
+multicollinearity was not a concern in the present model.
+
+```{r}
+
+coeftest(combined_imdb, vcov. = vcovHC(combined_imdb, type = "HC3"))
+
+coefci(combined_imdb, vcov. = vcovHC(combined_imdb, type = "HC3"))
+
+summary(combined_imdb)
+```
+#### Results
+
+The multiple linear regression analysis revealed that both release year and movie runtime remained significantly associated with IMDb ratings after accounting for each other.
+
+Release year was negatively associated with IMDb ratings after controlling for movie runtime, *B* = -0.0104, *SE* = 0.0019, *t*(1116) = -5.55, *p* < .001, 95% CI [-0.0141, -0.0067].
+Movie runtime was also negatively associated with IMDb ratings after controlling for release year, *B* = -0.0055, *SE* = 0.0023, *t*(1116) = -2.35, *p* = .019, 95% CI [-0.0101, -0.0009].
+
+All reported standard errors and confidence intervals were calculated using the HC3 correction.
+Together, the two predictors explained approximately 4.25% of the variance in IMDb ratings (*R*² = .042, adjusted *R*² = .041).
+
+#### Interpretation
+
+The results suggest that both release year and runtime contribute independently to explaining differences in audience ratings.
+Older holiday movies tended to receive higher ratings even when movie duration was taken into account. Similarly, shorter movies tended to receive higher ratings when controlling for release year.
+
+### Model comparison
+
+To evaluate whether combining release year and movie runtime improved model fit, the three regression models were compared in terms of their explanatory power and model complexity.
+Model fit was assessed using R-squared, adjusted R-squared, the Akaike Information Criterion (AIC) and the Bayesian Information Criterion (BIC).
+
+```{r}
+modelsummary(
+  list(
+    "Release year" = year_imdb,
+    "Runtime" = minutes_imdb,
+    "Combined" = combined_imdb
+  ),
+  vcov = "HC3",
+  fmt = 4,
+  gof_map = c("nobs", "r.squared", "adj.r.squared",
+              "AIC", "BIC"),
+  title = "Comparison of regression models predicting IMDb ratings"
+)
+
+AIC(year_imdb, minutes_imdb, combined_imdb)
+
+BIC(year_imdb, minutes_imdb, combined_imdb)
+```
+#### Results of model comparison
+
+The combined model demonstrated the highest explanatory power (*R*² = .042, adjusted *R*² = .041), followed by the release year model (*R*² = .034, adjusted *R*² = .033) and the runtime model (*R*² = .014, adjusted *R*² = .013).
+The combined model also yielded the lowest AIC (3073.63) and BIC (3093.71) values. Both criteria account for model complexity by penalizing the inclusion of additional parameters. Despite having an additional predictor, the combined model was preferred by both criteria.
+However, as the calculation of AIC and BIC relies on likelihood assumptions that were not fully met in the present analysis, these values were interpreted with caution and used as supplementary measures of model fit.
+
+#### Interpretation
+
+Among the three models examined, the combined model provided the best overall fit. Both release year and runtime contributed significantly to explaining differences in IMDb ratings after accounting for each other.
+However, the improvement in explanatory power compared with the release year model was relatively small. Even the combined model accounted for less than 5% of the variance in audience ratings.
+These findings suggest that although release year and runtime are statistically significant predictors, they provide limited information about the overall "secret recipe" of holiday movies.
+
